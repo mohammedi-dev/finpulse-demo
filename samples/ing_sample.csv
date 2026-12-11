@@ -1,0 +1,6 @@
+"Datum","Naam / Omschrijving","Rekening","Tegenrekening","Code","Af Bij","Bedrag (EUR)","Mutatiesoort","Mededelingen"
+"20261208","Supermarkt Centrum","NL00DEMO0123456789","","BA","Af","24,85","Betaalautomaat","Pasvolgnr: 012 08-12-2026 17:42 Transactie: P00124"
+"20261207","Freelance Tech Tutoring","NL00DEMO0123456789","NL44RABO0123456789","OV","Bij","145,50","Overschrijving","Uitbetaling declaratie november 2026"
+"20261206","NS Groep IZ","NL00DEMO0123456789","","BA","Af","11,40","Betaalautomaat","OVpay in- en uitchecken 05-12-2026"
+"20261205","Infomedics B.V.","NL00DEMO0123456789","NL73DEMO0007778889","OV","Af","45,00","Overschrijving","Factuur 99012345678012 Mondhygienist controle"
+"20261204","Jumbo Supermarkten","NL00DEMO0123456789","","BA","Af","18,20","Betaalautomaat","Boodschappen week 49"

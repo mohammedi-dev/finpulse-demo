@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Local default: SQLite for zero-friction setup.
+// For Vercel/Neon PostgreSQL deployment, change provider to "postgresql" and DATABASE_URL.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  name         String
+  type         String        // ING | TRADE_REPUBLIC_CASH | TRADE_REPUBLIC_INVEST
+  iban         String?
+  currency     String        @default("EUR")
+  balance      Float         @default(0)
+  apy          Float         @default(0)
+  lastSyncedAt DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
+  invoicesPaid Invoice[]
+}
+
+model Transaction {
+  id                   String   @id @default(cuid())
+  accountId            String
+  account              Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  externalHash         String?  @unique
+  externalId           String?  @unique
+  date                 DateTime
+  counterparty         String
+  description          String
+  counterpartyIban     String?
+  amount               Float
+  type                 String   // INCOME | EXPENSE | TRANSFER | INVESTMENT
+  category             String   @default("Uncategorized")
+  mutationCode         String?
+  source               String   @default("MANUAL") // manual | csv_import | enable_banking | apple_pay_shortcut | MANUAL | ING_CSV | TR_CSV | INVOICE_PAYMENT
+  reconciliationStatus String   @default("settled") // settled | pending_settlement
+  invoiceId            String?
+  invoice              Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt            DateTime @default(now())
+
+  @@index([accountId, date])
+  @@index([accountId, reconciliationStatus])
+  @@index([category])
+  @@index([date])
+}
+
+model CategorizationRule {
+  id        String   @id @default(cuid())
+  pattern   String   @unique
+  category  String
+  type      String?
+  createdAt DateTime @default(now())
+}
+
+model Invoice {
+  id                String               @id @default(cuid())
+  vendor            String
+  invoiceNumber     String?
+  paymentReference  String?
+  amount            Float
+  issueDate         DateTime?
+  dueDate           DateTime
+  status            String               @default("OPEN") // OPEN | PAYMENT_PLAN | PAID
+  reminderLevel     String               @default("NONE") // NONE | FIRST | SECOND | COLLECTION
+  isDeductible      Boolean              @default(false)
+  deductibleYear    Int?
+  isDental          Boolean              @default(false)
+  gmailMessageId    String?              @unique
+  notes             String?
+  paidAt            DateTime?
+  paidFromAccountId String?
+  paidFromAccount   Account?             @relation(fields: [paidFromAccountId], references: [id], onDelete: SetNull)
+  installments      InvoiceInstallment[]
+  transactions      Transaction[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([status, dueDate])
+}
+
+model InvoiceInstallment {
+  id                String    @id @default(cuid())
+  invoiceId         String
+  invoice           Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  installmentNumber Int
+  amount            Float
+  dueDate           DateTime
+  status            String    @default("PENDING") // PENDING | PAID
+  paidAt            DateTime?
+
+  @@index([invoiceId, installmentNumber])
+}
+
+model RecurringItem {
+  id           String   @id @default(cuid())
+  name         String
+  kind         String   // INCOME | EXPENSE
+  amount       Float
+  frequency    String   @default("MONTHLY") // MONTHLY | ANNUAL | VARIABLE
+  category     String
+  isVariable   Boolean  @default(false)
+  activeMonths String   @default("1,2,3,4,5,6,7,8,9,10,11,12")
+  notes        String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model HealthcareYear {
+  year                 Int      @id
+  deductibleLimit      Float
+  deductibleUsed       Float    @default(0)
+  deductiblePending    Float    @default(0)
+  deductibleReserved   Float    @default(0)
+  monthlyReserveTarget Float    @default(33.33)
+  dentalLimit          Float    @default(0)
+  dentalUsed           Float    @default(0)
+  dentalCoveragePct    Float    @default(75)
+  updatedAt            DateTime @updatedAt
+}
+
+model SavingsGoal {
+  id            String   @id @default(cuid())
+  name          String
+  targetAmount  Float
+  currentAmount Float    @default(0)
+  deadline      DateTime
+  priority      Int      @default(1)
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model WealthSnapshot {
+  id              String   @id @default(cuid())
+  date            DateTime @default(now())
+  ingBalance      Float
+  trCashBalance   Float
+  trInvestBalance Float
+  totalNetWorth   Float
+  source          String   @default("MANUAL") // SEED | MANUAL | WEBHOOK | CSV
+  positionsJson   String?
+  createdAt       DateTime @default(now())
+
+  @@index([date])
+}
+
+model IntegrationConfig {
+  provider             String    @id // ENABLE_BANKING_ING | APPLE_PAY_SHORTCUT | GMAIL | GMAIL_WEBHOOK | TRADE_REPUBLIC | NOTIFICATIONS
+  enabled              Boolean   @default(false)
+  status               String    @default("DISCONNECTED") // DISCONNECTED | CONNECTED | EXPIRED | ERROR | PAUSED
+  encryptedCredentials String?
+  metadataJson         String?
+  consentExpiresAt     DateTime?
+  lastSyncedAt         DateTime?
+  lastError            String?
+  updatedAt            DateTime  @updatedAt
+}
+
+model SyncRun {
+  id            String    @id @default(cuid())
+  trigger       String    @default("MANUAL") // CRON | MANUAL | GITHUB_ACTIONS
+  status        String    @default("SUCCESS") // SUCCESS | PARTIAL | ERROR | SKIPPED_LOCKED
+  ingStatus     String?
+  ingAdded      Int       @default(0)
+  ingReconciled Int       @default(0)
+  etfStatus     String?
+  etfUpdated    Int       @default(0)
+  gmailStatus   String?
+  gmailCreated  Int       @default(0)
+  alertSent     Boolean   @default(false)
+  summary       String?
+  errorDetail   String?
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+}
+
+model BudgetEnvelope {
+  id           String   @id @default(cuid())
+  category     String   @unique
+  monthlyLimit Float
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model PortfolioPosition {
+  id              String    @id @default(cuid())
+  isin            String?
+  ticker          String?
+  name            String
+  assetType       String    @default("ETF") // ETF | STOCK | CRYPTO | BOND
+  quantity        Float     @default(0)     // Shares / volume bought
+  avgEntryPrice   Float     @default(0)     // Weighted average entry price in EUR
+  currentPrice    Float     @default(0)     // Latest live EUR market price
+  dailyChangePct  Float     @default(0)
+  targetWeightPct Float     @default(0)     // Desired portfolio allocation %
+  lastQuotedAt    DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}

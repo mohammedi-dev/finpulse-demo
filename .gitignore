@@ -1,0 +1,39 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Environment & Local DB
+.env
+.env.local
+.env.*.local
+prisma/dev.db
+prisma/dev.db-journal
+prisma/*.db
+prisma/*.db-journal
+
+# Testing & Screenshots
+/coverage
+/playwright-report
+/test-results
+/screenshots
+*.png
+!public-showcase/screenshots/*.png
+
+# Local tooling
+/.impeccable/
+.DS_Store
+*.pem
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+.vercel
+.env*
+
+!.env.example

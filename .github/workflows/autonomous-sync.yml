@@ -1,0 +1,44 @@
+name: FinPulse Autonomous 6h Sync
+
+on:
+  schedule:
+    # Runs every 6 hours (free GitHub Actions tier alongside Vercel Hobby daily cron)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger FinPulse Autonomous Sync Orchestrator
+        env:
+          FINPULSE_CRON_SECRET: ${{ secrets.FINPULSE_CRON_SECRET }}
+          FINPULSE_APP_URL: ${{ secrets.FINPULSE_APP_URL }}
+          FINPULSE_BASE_URL: ${{ vars.FINPULSE_BASE_URL }}
+        run: |
+          if [ -z "$FINPULSE_CRON_SECRET" ]; then
+            echo "FINPULSE_CRON_SECRET not set yet — skipping gracefully."
+            exit 0
+          fi
+
+          BASE_URL="${FINPULSE_APP_URL:-$FINPULSE_BASE_URL}"
+          if [ -z "$BASE_URL" ]; then
+            echo "FINPULSE_APP_URL / FINPULSE_BASE_URL not configured — skipping gracefully."
+            exit 0
+          fi
+
+          ENDPOINT="${BASE_URL%/}/api/cron/sync-all"
+
+          echo "Invoking $ENDPOINT ..."
+          HTTP_STATUS=$(curl -sS -o /tmp/sync-response.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${FINPULSE_CRON_SECRET}" \
+            -H "X-FinPulse-Trigger: GITHUB_ACTIONS" \
+            "$ENDPOINT")
+
+          echo "HTTP Status: $HTTP_STATUS"
+          cat /tmp/sync-response.json
+          echo ""
+
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            exit 1
+          fi
